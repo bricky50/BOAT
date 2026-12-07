@@ -17,6 +17,7 @@ void onConnectedController(ControllerPtr ctl) {
     for (int i = 0; i < BP32_MAX_GAMEPADS; i++) {
         if (myControllers[i] == nullptr) {
             myControllers[i] = ctl;
+            printf("[DEBUG] Controller CONNECTED at index %d (Model: %s)\n", i, ctl->getModelName().c_str());
             break;
         }
     }
@@ -26,6 +27,7 @@ void onDisconnectedController(ControllerPtr ctl) {
     for (int i = 0; i < BP32_MAX_GAMEPADS; i++) {
         if (myControllers[i] == ctl) {
             myControllers[i] = nullptr;
+            printf("[DEBUG] Controller DISCONNECTED from index %d\n", i);
             break;
         }
     }
@@ -55,14 +57,19 @@ int applyDeadzoneAndExpo(int rawInput, int deadzone) {
 
 void setup() {
     Serial.begin(115200);
+    delay(1000); // Brief pause so Serial Monitor catches startup messages
+    
+    printf("\n--- DASHBOARD XBOX TRANSLATOR STARTING ---\n");
     
     pinMode(ESTOP_PIN, INPUT_PULLUP);
     pinMode(REV_PIN, INPUT_PULLUP);
     
     DashSerial.begin(115200, SERIAL_8N1, RX_PIN, TX_PIN);
+    printf("[DEBUG] DashSerial initialized on RX:%d, TX:%d at 115200 baud\n", RX_PIN, TX_PIN);
     
     BP32.setup(&onConnectedController, &onDisconnectedController);
     BP32.enableVirtualDevice(false);
+    printf("[DEBUG] Bluepad32 ready (Firmware: %s). Waiting for controller...\n", BP32.firmwareVersion());
 }
 
 void loop() {
@@ -118,6 +125,17 @@ void loop() {
             DashSerial.printf("STEER:%d | THR:%d | REV:%d | ESTOP:%d\n", steer, throttle, rev, estop);
         } else {
             DashSerial.printf("STEER:0 | THR:0 | REV:0 | ESTOP:%d\n", estop);
+        }
+    }
+
+    // Print status and debug info to Serial Monitor every 250ms (4Hz) so it stays readable
+    static unsigned long lastDebug = 0;
+    if (millis() - lastDebug > 250) {
+        lastDebug = millis();
+        if (hasController) {
+            printf("[CONNECTED] Sending -> STEER:%d | THR:%d | REV:%d | ESTOP:%d\n", steer, throttle, rev, estop);
+        } else {
+            printf("[NOT CONNECTED] Waiting for Xbox controller... | Sending -> STEER:0 | THR:0 | REV:0 | ESTOP:%d\n", estop);
         }
     }
     delay(10); 
